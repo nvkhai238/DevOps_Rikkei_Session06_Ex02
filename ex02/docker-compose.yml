@@ -1,0 +1,33 @@
+name: banking
+
+services:
+  core-db:
+    image: postgres:16-alpine
+    container_name: core-db
+    environment:
+      POSTGRES_DB: banking_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5432:5432"
+    healthcheck:
+      # TCP check: the temporary server used during first init listens on the unix socket only
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d banking_db"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+
+  account-service:
+    build: ./account-service
+    image: account-service:latest
+    container_name: account-service
+    ports:
+      - "8080:8080"
+    environment:
+      # core-db is resolved by Compose's internal DNS (localhost would be the app container itself)
+      SPRING_DATASOURCE_URL: jdbc:postgresql://core-db:5432/banking_db
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: postgres
+    depends_on:
+      core-db:
+        condition: service_healthy

@@ -1,0 +1,128 @@
+root@rikkei-lab:/banking-project# docker compose up -d
+ Network banking_default  Creating
+ Network banking_default  Created
+ Container core-db  Creating
+ Container core-db  Created
+ Container account-service  Creating
+ Container account-service  Created
+ Container core-db  Starting
+ Container core-db  Started
+ Container core-db  Waiting
+ Container core-db  Healthy
+ Container account-service  Starting
+ Container account-service  Started
+root@rikkei-lab:/banking-project# sleep 15; docker compose ps --format "table {{.Name}}\t{{.Status}}\t{{.Ports}}"
+NAME              STATUS                    PORTS
+account-service   Up 15 seconds             0.0.0.0:8080->8080/tcp, [::]:8080->8080/tcp
+core-db           Up 25 seconds (healthy)   0.0.0.0:5432->5432/tcp, [::]:5432->5432/tcp
+root@rikkei-lab:/banking-project# docker compose logs account-service | grep -E "Hikari|Started"
+account-service  | 2026-12-07T15:41:04.455Z  INFO 1 --- [account-service] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Starting...
+account-service  | 2026-12-07T15:41:04.575Z  INFO 1 --- [account-service] [           main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Added connection org.postgresql.jdbc.PgConnection@539ee811
+account-service  | 2026-12-07T15:41:04.576Z  INFO 1 --- [account-service] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Start completed.
+account-service  | 2026-12-07T15:41:06.332Z  INFO 1 --- [account-service] [           main] c.b.account.AccountServiceApplication    : Started AccountServiceApplication in 3.838 seconds (process running for 4.179)
+root@rikkei-lab:/banking-project# newman banking.postman_collection.json
+newman
+
+Banking System
+
+❏ 1. Create accounts
+↳ Create account A
+  POST http://localhost:8080/api/v1/accounts [201 Created, 289B, 401ms]
+  ✓  Create account A: HTTP 201
+  ┌
+  │ '201 Created', {
+  │   accountNumber: '1001001001',
+  │   ownerName: 'Nguyen Van A',
+  │   balance: 5000000,
+  │   createdAt: '2026-12-07T15:42:38.23166
+  │ 7289Z',
+  │   id: 1
+  │ }
+  └
+
+↳ Create account B
+  POST http://localhost:8080/api/v1/accounts [201 Created, 287B, 19ms]
+  ✓  Create account B: HTTP 201
+  ┌
+  │ '201 Created', {
+  │   accountNumber: '2002002002',
+  │   ownerName: 'Tran Thi B',
+  │   balance: 1000000,
+  │   createdAt: '2026-12-07T15:42:38.35155
+  │ 7427Z',
+  │   id: 2
+  │ }
+  └
+
+❏ 2. Query accounts
+↳ Get account A
+  GET http://localhost:8080/api/v1/accounts/1001001001 [200 OK, 284B, 28ms]
+  ✓  Get account A: HTTP 200
+  ┌
+  │ '200 OK', {
+  │   accountNumber: '1001001001',
+  │   ownerName: 'Nguyen Van A',
+  │   balance: 5000000,
+  │   createdAt: '2026-12-07T15:42:38.23166
+  │ 7Z',
+  │   id: 1
+  │ }
+  └
+
+↳ List accounts
+  GET http://localhost:8080/api/v1/accounts [200 OK, 412B, 24ms]
+  ✓  List accounts: HTTP 200
+  ┌
+  │ '200 OK', [
+  │   {
+  │     accountNumber: '1001001001',
+  │     ownerName: 'Nguyen Van A',
+  │     balance: 5000000,
+  │     createdAt: '2026-12-07T15:42:38.231
+  │ 667Z',
+  │     id: 1
+  │   },
+  │   {
+  │     accountNumber: '2002002002',
+  │     ownerName: 'Tran Thi B',
+  │     balance: 1000000,
+  │     createdAt: '2026-12-07T15:42:38.351
+  │ 557Z',
+  │     id: 2
+  │   }
+  │ ]
+  └
+
+┌─────────────────────────┬────────────────────┬────────────────────┐
+│                         │           executed │             failed │
+├─────────────────────────┼────────────────────┼────────────────────┤
+│              iterations │                  1 │                  0 │
+├─────────────────────────┼────────────────────┼────────────────────┤
+│                requests │                  4 │                  0 │
+├─────────────────────────┼────────────────────┼────────────────────┤
+│            test-scripts │                  4 │                  0 │
+├─────────────────────────┼────────────────────┼────────────────────┤
+│      prerequest-scripts │                  0 │                  0 │
+├─────────────────────────┼────────────────────┼────────────────────┤
+│              assertions │                  4 │                  0 │
+├─────────────────────────┴────────────────────┴────────────────────┤
+│ total run duration: 558ms                                         │
+├───────────────────────────────────────────────────────────────────┤
+│ total data received: 634B (approx)                                │
+├───────────────────────────────────────────────────────────────────┤
+│ average response time: 118ms [min: 19ms, max: 401ms, s.d.: 163ms] │
+└───────────────────────────────────────────────────────────────────┘
+root@rikkei-lab:/banking-project# docker exec -it core-db psql -U postgres -d banking_db -c "\dt"
+          List of relations
+ Schema |   Name   | Type  |  Owner   
+--------+----------+-------+----------
+ public | accounts | table | postgres
+(1 row)
+
+root@rikkei-lab:/banking-project# docker exec -it core-db psql -U postgres -d banking_db -c "SELECT id, account_number, owner_name, balance, created_at FROM accounts;"
+ id | account_number |  owner_name  |  balance   |          created_at           
+----+----------------+--------------+------------+-------------------------------
+  1 | 1001001001     | Nguyen Van A | 5000000.00 | 2026-12-07 15:42:38.231667+00
+  2 | 2002002002     | Tran Thi B   | 1000000.00 | 2026-12-07 15:42:38.351557+00
+(2 rows)
+
